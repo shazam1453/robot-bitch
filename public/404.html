@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Page not found · robot bitch</title>
 <meta name="robots" content="noindex">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" id="ico" href="/favicon.svg" type="image/svg+xml">
 <link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light dark}
@@ -23,8 +23,19 @@ a:focus-visible{outline:3px solid #fff;outline-offset:3px}
   <main>
     <h1>404</h1>
     <p>This page short-circuited. It may have moved, or it never existed.</p>
-    <a href="/">Back to the homepage</a>
-    <a class="logo" href="/">robot <b>bitch</b></a>
+    <a href="/" class="home">Back to the homepage</a>
+    <a class="logo home" href="/">robot <b>bitch</b></a>
   </main>
+<script>
+/* On a github.io address the site lives in a subfolder (/robot-bitch/): point links there. */
+if (location.hostname.endsWith(".github.io")) {
+  const seg = location.pathname.split("/")[1];
+  if (seg) {
+    const base = "/" + seg + "/";
+    document.querySelectorAll("a.home").forEach(a => a.href = base);
+    document.getElementById("ico").href = base + "favicon.svg";
+  }
+}
+</script>
 </body>
 </html>

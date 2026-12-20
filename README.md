@@ -43,11 +43,11 @@ You need: a GitHub account (free), a DecapBridge account (free), and your domain
 1. In the repository, go to **Settings → Pages**.
 2. Under **Build and deployment → Source**, choose **GitHub Actions**.
 3. Go to the **Actions** tab. Run **Publish site** (or push any change); when it finishes,
-   the site is live at `https://YOUR-GITHUB-NAME.github.io/robot-bitch/`. Use that address only
-   for a quick check: uploaded images and PDFs, and the 404 page, expect to be at the root of
-   a domain, so they work properly once your own domain is connected in step 3.
+   the site is live at `https://YOUR-GITHUB-NAME.github.io/robot-bitch/`. Everything works at that
+   address, so you can run the site there as long as you like. Step 3 is optional until
+   you're ready to use your own domain.
 
-### 3. Connect your domain
+### 3. Connect your domain (optional, whenever you're ready)
 1. In **Settings → Pages → Custom domain**, enter your domain (e.g. `robotbitch.com`) and save.
    Do this before changing DNS.
 2. At the registrar where you bought the domain, open its DNS settings and add:
@@ -68,7 +68,7 @@ You need: a GitHub account (free), a DecapBridge account (free), and your domain
 1. Sign up at **decapbridge.com** and add a new site.
 2. Connect it to the `robot-bitch` GitHub repository (follow DecapBridge's steps; it may ask
    you to create a GitHub access token for that repository).
-3. Enter your domain as the site URL.
+3. Enter your site's address (your domain, or the github.io address for now) as the site URL.
 4. DecapBridge shows a `backend:` block for `config.yml`. Copy it.
 
 ### 5. Finish the settings
