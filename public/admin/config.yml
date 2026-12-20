@@ -1,0 +1,83 @@
+# Decap CMS settings for robot bitch.
+#
+# STEP: replace the whole "backend:" block below with the one DecapBridge
+# gives you when you add this site in your DecapBridge dashboard.
+backend:
+  name: git-gateway
+  repo: YOUR-GITHUB-NAME/robot-bitch
+  branch: main
+  # (DecapBridge's block also sets identity_url and gateway_url — paste it all in.)
+
+# Lets you try the editor on your own computer: run `npx decap-server`
+# in this folder, open the site locally, and go to /admin/.
+local_backend: true
+
+site_url: https://robotbitch.example.com   # change to your real address
+display_url: https://robotbitch.example.com
+logo_url: ""
+
+# Uploaded images and PDFs are saved here and served from /uploads/...
+media_folder: public/uploads
+public_folder: /uploads
+
+collections:
+  # ---------- Issues ----------
+  - name: issues
+    label: Issues
+    editor: { preview: false }
+    files:
+      - name: issues
+        label: All issues
+        file: public/content/issues.json
+        fields:
+          - name: issues
+            label: Issues
+            label_singular: Issue
+            widget: list
+            summary: "No. {{fields.number}} — {{fields.title}} ({{fields.date}})"
+            hint: The issue with the latest release date is shown as the current issue.
+            fields:
+              - { name: title, label: Title, widget: string }
+              - { name: number, label: Issue number, widget: number, value_type: int, min: 1 }
+              - { name: date, label: Release date, widget: datetime, date_format: "YYYY-MM-DD", time_format: false, format: "YYYY-MM-DD", picker_utc: true }
+              - { name: description, label: Short description, widget: text, required: false }
+              - { name: pdf, label: Issue PDF (upload), widget: file, required: false, hint: "Upload the PDF here, OR paste a link in the next field. Keep uploads under about 20 MB." }
+              - { name: pdf_url, label: Issue PDF (link), widget: string, required: false, pattern: ['^$|^https://', 'Must start with https://'], hint: "If the PDF is stored in DigitalOcean Spaces, paste its link here. A link is used instead of an upload." }
+              - { name: cover, label: Cover image, widget: image, required: false, hint: "Optional. A tall image (3:4) works best." }
+
+  # ---------- Homepage ----------
+  - name: homepage
+    label: Homepage
+    editor: { preview: false }
+    files:
+      - name: site
+        label: Banner, mission and staff
+        file: public/content/site.json
+        fields:
+          - name: slides
+            label: Banner slideshow
+            label_singular: Slide
+            widget: list
+            summary: "{{fields.title}}"
+            fields:
+              - { name: image, label: Image, widget: image, required: false, hint: "Wide images (about 1600×700) look best. Leave empty for placeholder art." }
+              - { name: alt, label: Image description, widget: string, required: false, hint: "Describe the image for screen-reader users." }
+              - { name: title, label: Caption title, widget: string, required: false }
+              - { name: text, label: Caption text, widget: string, required: false }
+          - name: mission
+            label: Mission
+            widget: object
+            fields:
+              - { name: lead, label: Opening line, widget: text }
+              - { name: body, label: Body, widget: text, hint: "Leave a blank line between paragraphs." }
+          - name: staff
+            label: Who we are
+            label_singular: Person
+            widget: list
+            summary: "{{fields.name}} — {{fields.role}}"
+            hint: People appear in the slideshow in this order. Drag to reorder.
+            fields:
+              - { name: name, label: Name, widget: string }
+              - { name: role, label: Role, widget: string, required: false }
+              - { name: photo, label: Headshot, widget: image, required: false, hint: "Leave empty to show their initials." }
+              - { name: bio, label: Bio, widget: text }

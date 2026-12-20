@@ -1,0 +1,13 @@
+{
+  "name": "robot-bitch",
+  "private": true,
+  "description": "Website for robot bitch, a digital literary magazine",
+  "scripts": {
+    "dev": "concurrently -k -n cms,site \"decap-server\" \"serve public -l 3000\""
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "decap-server": "^3.12.1",
+    "serve": "^14.2.8"
+  }
+}
