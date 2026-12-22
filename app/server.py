@@ -204,7 +204,7 @@ def forgot():
     limit("forgot-ip:" + ip(), 10, 60, wait); limit("forgot:" + email, 3, 60, wait)
     if q("select 1 from editors where email=%s", (email,)).fetchone():
         url = password_link(q, email, 1); commit()
-        send_mail(email, "Choose a new blade walker password", f"Someone asked to reset your password for the blade walker editor's desk.\n\nChoose a new one here within an hour:\n{url}\n\nIf this wasn't you, you can ignore this email. Your password hasn't changed.")
+        send_mail(email, "Choose a new blade walker password", f"Someone asked to reset your password for the blade walker editors' desk.\n\nChoose a new one here within an hour:\n{url}\n\nIf this wasn't you, you can ignore this email. Your password hasn't changed.")
     return jsonify(ok=True)
 
 @app.post("/api/set-password")
@@ -309,7 +309,7 @@ def invite():
              returning password_hash is not null as joined""", (email, name, role)).fetchone()
     if r["joined"]: commit(); return jsonify(ok=True, existing=True)
     url = password_link(q, email, 24 * 7); commit()
-    sent = send_mail(email, "You're invited to the blade walker editor's desk", f"Hi {name},\n\n{m['name']} added you as an editor at blade walker. The editor's desk is where we read submissions and update the website.\n\nChoose your password here within a week:\n{url}\n\nAfter that, log in any time at {SITE}/desk/")
+    sent = send_mail(email, "You're invited to the blade walker editors' desk", f"Hi {name},\n\n{m['name']} added you as an editor at blade walker. The editors' desk is where we read submissions and update the website.\n\nChoose your password here within a week:\n{url}\n\nAfter that, log in any time at {SITE}/desk/")
     return jsonify(ok=True, invited=sent, link=None if sent else url)
 
 @app.delete("/api/team/<path:email>")

@@ -1,6 +1,6 @@
 # blade walker
 
-The website for **blade walker**, a digital literary magazine, with submissions and an editor's desk.
+The website for **blade walker**, a digital literary magazine, with submissions and an editors' desk.
 Everything runs on one DigitalOcean droplet.
 
 | Folder | What it is |
