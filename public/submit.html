@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Submit · blade walker</title>
-<meta name="description" content="Submit poetry, fiction, essays and hybrid work to blade walker, a digital literary magazine.">
+<meta name="description" content="Submit poetry, fiction, essays, hybrid work and visual art to blade walker, a digital literary magazine.">
 <meta name="theme-color" content="#07080c">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -38,6 +38,8 @@ input[type=file]{padding:9px}input::file-selector-button{font:600 15px "Instrume
 .btn{min-height:50px;padding:0 28px;border:0;clip-path:var(--cut);background:var(--hot);color:var(--hotink);font:600 17px "Instrument Sans",sans-serif;cursor:pointer}
 .btn:hover{background:var(--neon)}.btn:disabled{opacity:.55;cursor:default}
 .trap{position:absolute;left:-9999px}
+.tick{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}.tick input{width:24px;height:24px;min-height:0;flex:none;accent-color:var(--hot)}
+#peek{max-width:100%;max-height:320px;object-fit:contain;justify-self:start}
 #msg{margin:0;font-weight:600}#msg.err{color:#ff8fbd}
 .panel h2{font-size:clamp(24px,3vw,32px);margin-bottom:14px}.panel p{margin:0 0 12px}
 footer{background:var(--deep);border-top:2px solid #ffffff2e;padding-block:32px;color:var(--soft)}
@@ -55,11 +57,13 @@ footer{background:var(--deep);border-top:2px solid #ffffff2e;padding-block:32px;
       <label>Your name<input id="name" name="name" autocomplete="name" maxlength="120" required></label>
       <label>Email<input id="email" name="email" type="email" autocomplete="email" maxlength="254" required></label>
       <label>Title<input id="title" name="title" maxlength="200" required></label>
-      <label>Category<select id="genre" name="genre" required><option value="">Choose one</option><option value="poetry">Poetry</option><option value="fiction">Fiction</option><option value="essay">Essay</option><option value="hybrid">Hybrid</option></select></label>
+      <label>Category<select id="genre" name="genre" required><option value="">Choose one</option><option value="poetry">Poetry</option><option value="fiction">Fiction</option><option value="essay">Essay</option><option value="hybrid">Hybrid</option><option value="art">Visual art</option></select></label>
       <label class="full"><span>Cover note <small>(optional)</small></span><textarea id="cover_note" name="cover_note" rows="5" maxlength="3000"></textarea></label>
-      <label class="full"><span>Your work <small>(PDF, Word, RTF or text, up to 10 MB)</small></span><input id="file" name="file" type="file" accept=".pdf,.doc,.docx,.rtf,.txt" required></label>
+      <label class="full"><span>Your work <small>(writing or an image)</small></span><input id="file" name="file" type="file" accept=".pdf,.doc,.docx,.rtf,.txt,.jpg,.jpeg,.png,.webp,.gif" aria-describedby="types" required><small id="types">Images: JPG, PNG, WebP or GIF, up to 20 MB.<br>Writing: PDF, Word, RTF or text, up to 10 MB.</small></label>
+      <img id="peek" class="full" alt="Preview of the image you chose" hidden>
       <div class="trap" aria-hidden="true"><label>Website<input id="website" name="website" tabindex="-1" autocomplete="off"></label></div>
-      <small class="full">Only our editors see your details and your work. We use your email to write back about this submission.</small>
+      <label class="full tick"><input id="own_work" name="own_work" type="checkbox" value="yes" required><span>This is my own work, and it wasn't made with AI.</span></label>
+      <small class="full">Only our editors see your details and your work. We use your email to write back about this submission. We check images for signs that they were made with AI, sometimes using an outside service.</small>
       <button class="btn" id="go" type="submit">Send it</button>
       <p id="msg" class="full" role="status"></p>
     </form>

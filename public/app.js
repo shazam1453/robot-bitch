@@ -6,46 +6,21 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const url = u => { u = String(u || ""); return /^(https:\/\/|\/(?![\/\\])|(?![a-z][a-z0-9+.-]*:)[^\/\\])/i.test(u) ? esc(u) : ""; };
 
-/* placeholder art for slides and covers without an image: a walker in a rainy neon city */
-const SKIES = [["#160b2b", "#d01e6c", "#2de2e6", "#ffd84a"], ["#04161f", "#0c8f98", "#ff2d87", "#ffd84a"], ["#1c0d10", "#dc6b1c", "#2de2e6", "#ff2d87"], ["#0b0f30", "#4b45d8", "#ff2d87", "#2de2e6"]];
+/* default background for slides and covers without an image: a quiet field of cut-corner tiles */
 const art = i => {
-  const [top, haze, n1, n2] = SKIES[i % SKIES.length], id = "a" + i + Math.random().toString(36).slice(2, 7);
-  let seed = 97 + (i % SKIES.length) * 1013;
-  const rnd = (a, b) => { seed = (seed * 16807) % 2147483647; return Math.round(a + (seed / 2147483647) * (b - a)); };
-  /* one row of towers, with a gap left around the walker */
-  const row = (fill, lo, hi, wMin, wMax, gap, lit) => {
-    let d = "", win = "";
-    for (let x = -20; x < 1620;) {
-      const w = rnd(wMin, wMax), y = rnd(lo, hi);
-      if (x + w < 960 - gap || x > 960 + gap) {
-        d += `M${x} 540V${y}h${Math.round(w * .3)}v-${rnd(8, 34)}h${Math.round(w * .4)}V${y}H${x + w}V540z`;
-        if (lit) for (let wy = y + 16; wy < 500; wy += 20) for (let wx = x + 10; wx < x + w - 12; wx += 16) if (rnd(0, 9) < 3) win += `M${wx} ${wy}h7v9h-7z`;
-      }
-      x += w + rnd(2, 16);
-    }
-    return `<path d="${d}" fill="${fill}"/><path d="${win}" fill="${n2}" fill-opacity=".55"/>`;
-  };
-  const sign = (x, y, h, c) => {
-    let marks = "";
-    for (let k = y + 14; k < y + h - 16; k += 30) marks += `M${x + 9} ${k}h22M${x + 9 + rnd(0, 16)} ${k}v16M${x + 9} ${k + 16}h${rnd(10, 22)}`;
-    return `<g stroke="${c}" fill="none"><rect x="${x - 6}" y="${y - 6}" width="52" height="${h + 12}" stroke-width="14" stroke-opacity=".18"/><rect x="${x}" y="${y}" width="40" height="${h}" fill="#07080c" stroke-width="3"/><path d="${marks}" stroke-width="4"/></g>
-      <rect x="${x + 4}" y="545" width="32" height="${Math.round(h * .5)}" fill="${c}" fill-opacity=".28"/>`;
-  };
-  let rain = "";
-  for (let k = 0; k < 110; k++) { const l = rnd(18, 52); rain += `M${rnd(0, 1640)} ${rnd(-20, 690)}l-${Math.round(l * .28)} ${l}`; }
+  const tint = i % 2 ? "#2de2e6" : "#ff2d87", id = "p" + Math.random().toString(36).slice(2, 9);
+  const tile = "M8 6H78L90 18V54H20L8 42z"; /* the same clipped corners as the cards and buttons */
   return `<svg viewBox="0 0 1600 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset=".1" stop-color="${top}"/><stop offset="1" stop-color="${haze}"/></linearGradient></defs>
-    <rect width="1600" height="545" fill="url(#${id})"/>
-    <g opacity=".45">${row(top, 120, 330, 70, 150, 0, false)}</g>
-    ${row("#0d0e17", 90, 380, 90, 190, 150, true)}
-    <rect y="538" width="1600" height="162" fill="#07080c"/>
-    <path d="M820 540h280l90 160H730z" fill="${haze}" fill-opacity=".38"/>
-    ${sign(752, 210, 200, n1)}${sign(1136, 150, 260, n2)}${sign(1330, 270, 150, n1)}${sign(420, 190, 170, n2)}
-    <g fill="#07080c"><path d="M868 392q92-92 184 0l-30-9-31 9-31-9-31 9-31-9z"/><path d="M957 330h5v120h-5z"/><circle cx="948" cy="414" r="15"/>
-      <path d="M931 432l34-2 12 40 12 62-22 4-6 48-13 0 1-46-14 2-24 45-13-5 22-50-8-2z"/></g>
-    <path d="M868 392q92-92 184 0" fill="none" stroke="${n1}" stroke-width="4"/>
-    <path d="M966 432l12 38 11 61" fill="none" stroke="${n1}" stroke-width="3"/>
-    <path d="${rain}" stroke="#fff" stroke-opacity=".28" stroke-width="2"/>
+    <defs>
+      <pattern id="${id}" width="96" height="120" patternUnits="userSpaceOnUse" patternTransform="translate(${i * 31} ${i * 17})">
+        <path d="${tile}" fill="none" stroke="#c9cee6" stroke-opacity=".085"/>
+        <path d="${tile}" fill="none" stroke="#c9cee6" stroke-opacity=".085" transform="translate(48 60)"/>
+        <path d="${tile}" fill="none" stroke="#c9cee6" stroke-opacity=".085" transform="translate(-48 60)"/>
+        <path d="M78 6L90 18" stroke="${tint}" stroke-opacity=".5" stroke-width="1.5"/>
+      </pattern>
+      <radialGradient id="${id}g" cx=".72" cy=".3" r=".7"><stop stop-color="${tint}" stop-opacity=".13"/><stop offset="1" stop-color="${tint}" stop-opacity="0"/></radialGradient>
+    </defs>
+    <rect width="1600" height="700" fill="#11131c"/><rect width="1600" height="700" fill="url(#${id}g)"/><rect width="1600" height="700" fill="url(#${id})"/>
   </svg>`;
 };
 

@@ -34,6 +34,10 @@ create table if not exists submissions (
   received_email_at timestamptz, decision_email_at timestamptz
 );
 create index if not exists submissions_status on submissions (status, created_at);
+-- Added later: visual art, and what the AI-marker check found
+alter table submissions drop constraint if exists submissions_genre_check;
+alter table submissions add constraint submissions_genre_check check (genre in ('poetry','fiction','essay','hybrid','art'));
+alter table submissions add column if not exists ai_check jsonb;
 create table if not exists notes (
   id bigint generated always as identity primary key,
   submission_id uuid not null references submissions on delete cascade,

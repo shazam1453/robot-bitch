@@ -4,7 +4,7 @@ Command line (used by the setup script, or by you if email isn't working):
   server.py init                          create tables, load starting content
   server.py admin "Full Name" EMAIL       add an admin and print a set-your-password link
 """
-import datetime as dt, hashlib, json, os, re, secrets, sys, unicodedata, urllib.request, uuid
+import datetime as dt, hashlib, json, os, re, secrets, sys, threading, unicodedata, urllib.request, uuid
 from pathlib import Path
 
 import psycopg2, psycopg2.extras
@@ -17,6 +17,7 @@ SITE = os.environ.get("SITE_URL", "http://localhost:8000").rstrip("/")
 DSN = os.environ.get("DATABASE", "dbname=bladewalker")
 MB = 1024 * 1024
 WORK = {"pdf", "doc", "docx", "rtf", "txt"}
+PICTURES = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp", "gif": "image/gif"}
 EMAIL = re.compile(r"[^\s@<>,;\"]+@[^\s@<>,;\"]+\.[^\s@<>,;\"]+")
 DUMMY = generate_password_hash(secrets.token_hex(8))  # keeps login timing the same for unknown emails
 
@@ -114,7 +115,7 @@ def guard():
     if request.headers.get("Origin") not in (None, SITE): raise Stop(403, "That request came from another site.")
     if request.headers.get("Transfer-Encoding"): raise Stop(411, "That request was missing its size.")
     size = request.content_length or 0
-    if size > {"/api/submit": 10.5, "/api/upload": 51}.get(request.path, 2) * MB: raise Stop(413, "That file is too big.")
+    if size > {"/api/submit": 20.5, "/api/upload": 51}.get(request.path, 2) * MB: raise Stop(413, "That file is too big.")
 
 @app.after_request
 def headers(r):
@@ -143,6 +144,64 @@ def latest(key): return q("select id, data from content where key=%s order by id
 @app.get("/content/<any(site,issues):key>.json")
 def content(key): return jsonify(latest(key)["data"])
 
+# ---------- looking for AI markers in submitted images ----------
+# These are clues for editors, never a verdict: finding nothing doesn't mean an image is human-made,
+# and nothing here accepts or declines anything.
+def picture_type(data):
+    for magic, ext in ((b"\xff\xd8\xff", "jpg"), (b"\x89PNG\r\n\x1a\n", "png"), (b"GIF8", "gif")):
+        if data.startswith(magic): return ext
+    return "webp" if data[:4] == b"RIFF" and data[8:12] == b"WEBP" else None
+
+def check_markers(data):
+    """Labels stored inside the file itself: Content Credentials (C2PA), IPTC labels, and settings left by image generators."""
+    found, low = [], data.lower()
+    signed = b"c2pa\x00\x11\x00\x10\x80\x00\x00\xaa\x00\x38\x9b\x71" in data
+    where = "Its Content Credentials say" if signed else "A label in the file says"
+    edited = low.count(b"compositewithtrainedalgorithmicmedia")
+    if low.count(b"trainedalgorithmicmedia") > edited: found.append(where + " it was made with AI.")
+    elif edited: found.append(where + " it was edited with AI.")
+    if b"parameters\x00" in data and b"Sampler:" in data and b"Steps:" in data: found.append("It contains Stable Diffusion settings.")
+    if b'"class_type"' in data and b"KSampler" in data: found.append("It contains a ComfyUI workflow.")
+    if re.search(rb"Midjourney|--v \d+(\.\d)? .{0,200}Job ID:", data, re.S): found.append("It mentions Midjourney.")
+    return {"found": found, "signed": signed, "synthid": None}
+
+def check_openai(data, ext):
+    """Ask OpenAI whether the image carries its SynthID watermark or credentials. The writer's name isn't sent."""
+    key, mark = os.environ.get("OPENAI_API_KEY"), secrets.token_hex(16)
+    head = f'--{mark}\r\nContent-Disposition: form-data; name="file"; filename="image.{ext}"\r\nContent-Type: {PICTURES[ext]}\r\n\r\n'
+    req = urllib.request.Request(os.environ.get("OPENAI_URL", "https://api.openai.com") + "/v1/content_provenance_checks",
+        head.encode() + data + f"\r\n--{mark}--\r\n".encode(),
+        {"Authorization": "Bearer " + key, "Content-Type": "multipart/form-data; boundary=" + mark, "User-Agent": "bladewalker"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return {x["type"]: x["outcome"] == "detected" for x in json.load(r)["results"]}
+
+def full_check(data, ext):
+    out = check_markers(data)
+    if os.environ.get("OPENAI_API_KEY"):
+        try:
+            r = check_openai(data, ext); out["synthid"] = "found" if r.get("synthid") else "none"
+            if r.get("synthid"): out["found"].append("It has a SynthID watermark from ChatGPT or another OpenAI tool.")
+            elif r.get("c2pa"): out["found"].append("OpenAI confirms it came from one of its tools.")
+        except Exception as e:
+            app.logger.error("OpenAI check failed: %s", e); out["synthid"] = "failed"
+    return out
+
+def check_later(sid, ext):  # runs after the writer already has their answer
+    with app.app_context():
+        try:
+            out = full_check((DATA / "manuscripts" / f"{sid}.{ext}").read_bytes(), ext)
+            q("update submissions set ai_check=%s where id=%s", (json.dumps(out), sid)); commit()
+        except Exception: app.logger.exception("image check failed")
+
+@app.post("/api/submissions/<uuid:sid>/check")
+def check_again(sid):
+    m = me(); limit("check:" + m["email"], 30, 60, "That's a lot of checks. Please wait an hour.")
+    r = q("select file_ext from submissions where id=%s", (str(sid),)).fetchone(); commit()
+    if not r or r["file_ext"] not in PICTURES: raise Stop(400, "Only images can be checked.")
+    out = full_check((DATA / "manuscripts" / f"{sid}.{r['file_ext']}").read_bytes(), r["file_ext"])
+    q("update submissions set ai_check=%s where id=%s", (json.dumps(out), str(sid))); commit()
+    return jsonify(ok=True)
+
 @app.post("/api/submit")
 def submit():
     f, file = request.form, request.files.get("file")
@@ -153,23 +212,26 @@ def submit():
     if not 1 <= len(name) <= 120: raise Stop(400, "Please enter your name (up to 120 characters).")
     if not EMAIL.fullmatch(email) or len(email) > 254: raise Stop(400, "Please check your email address.")
     if not 1 <= len(title) <= 200: raise Stop(400, "Please enter a title (up to 200 characters).")
-    if genre not in ("poetry", "fiction", "essay", "hybrid"): raise Stop(400, "Please choose a category.")
+    if genre not in ("poetry", "fiction", "essay", "hybrid", "art"): raise Stop(400, "Please choose a category.")
+    if f.get("own_work") != "yes": raise Stop(400, "Please confirm that this is your own work and wasn't made with AI.")
     if len(note) > 3500: raise Stop(400, "Please keep the cover note under 3,000 characters.")
     data = file.read() if file else b""
     if not data: raise Stop(400, "Please attach your work.")
-    if len(data) > 10 * MB: raise Stop(413, "That file is over 10 MB.")
-    ext = (file.filename or "").lower().rpartition(".")[2]
-    if ext not in WORK: raise Stop(400, "Please attach a PDF, Word, RTF or plain text file.")
+    ext = picture_type(data) or (file.filename or "").lower().rpartition(".")[2]  # pictures go by their contents, not their name
+    if ext not in WORK and not picture_type(data): raise Stop(400, "Please attach a JPG, PNG, WebP or GIF image, or a PDF, Word, RTF or text file.")
+    if len(data) > (20 if ext in PICTURES else 10) * MB: raise Stop(413, "That file is too big. The limit is 20 MB for images and 10 MB for documents.")
     busy = "That's a lot of submissions in a short time. Please try again tomorrow."
     limit("submit-ip:" + ip(), 5, 60, busy); limit("submit-mail:" + email, 5, 1440, busy)
     sid = str(uuid.uuid4())
     path = DATA / "manuscripts" / f"{sid}.{ext}"
     path.write_bytes(data)
     try:
-        q("insert into submissions (id,name,email,title,genre,cover_note,file_ext,file_name) values (%s,%s,%s,%s,%s,%s,%s,%s)",
-          (sid, name.replace("\x00", ""), email, title.replace("\x00", ""), genre, note, ext, line(file.filename).replace("\x00", "")[-150:])); commit()
+        q("insert into submissions (id,name,email,title,genre,cover_note,file_ext,file_name,ai_check) values (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+          (sid, name.replace("\x00", ""), email, title.replace("\x00", ""), genre, note, ext, line(file.filename).replace("\x00", "")[-150:],
+           json.dumps(check_markers(data)) if ext in PICTURES else None)); commit()
     except Exception:
         path.unlink(missing_ok=True); raise
+    if ext in PICTURES and os.environ.get("OPENAI_API_KEY"): threading.Thread(target=check_later, args=(sid, ext)).start()
     sent = send_mail(email, f'We received "{title}"', f"""Hi {name},
 
 Thank you for sending "{title}" to blade walker. It arrived safely and our editors will read it.
@@ -224,7 +286,7 @@ def who():
 
 
 # ---------- reviewing ----------
-COLS = """s.id, s.created_at, s.name, s.email, s.title, s.genre, s.cover_note, s.file_name, s.status, s.decided_at, s.decided_by, s.decision_email_at,
+COLS = """s.id, s.created_at, s.name, s.email, s.title, s.genre, s.cover_note, s.file_name, s.file_ext, s.ai_check, s.status, s.decided_at, s.decided_by, s.decision_email_at,
   coalesce((select json_agg(json_build_object('editor_email', v.editor_email, 'vote', v.vote) order by v.editor_email) from votes v where v.submission_id=s.id), '[]') votes"""
 
 def rows(cur):
@@ -252,6 +314,8 @@ def notes(sid):
 def manuscript(sid):
     me(); r = q("select file_ext, file_name from submissions where id=%s", (str(sid),)).fetchone()
     if not r: raise Stop(404, "That submission is gone.")
+    if "view" in request.args and r["file_ext"] in PICTURES:
+        return send_file(DATA / "manuscripts" / f"{sid}.{r['file_ext']}", mimetype=PICTURES[r["file_ext"]])
     return send_file(DATA / "manuscripts" / f"{sid}.{r['file_ext']}", mimetype="application/octet-stream", as_attachment=True, download_name=r["file_name"])
 
 @app.post("/api/submissions/<uuid:sid>/<any(status,vote,notes,decide):what>")
@@ -321,7 +385,7 @@ def remove(email):
 # ---------- editing the website ----------
 def text(v, most=5000): return str(v if v is not None else "").replace("\x00", "")[:most]
 def link(v):
-    v = text(v, 500).strip(); return v if re.fullmatch(r"https://\S+|(uploads|art)/[\w.-]+", v) else ""
+    v = text(v, 500).strip(); return v if re.fullmatch(r"https://\S+|uploads/[\w.-]+", v) else ""
 def items(v): return [x for x in (v if isinstance(v, list) else []) if isinstance(x, dict)][:300]
 def part(d, k): return d.get(k) if isinstance(d.get(k), dict) else {}
 
@@ -362,12 +426,10 @@ def site_publish():
         q("insert into content (key, data, saved_by) values (%s,%s,%s)", (key, json.dumps(clean(key, f.get("data"))), m["email"]))
     out = both(); commit(); return jsonify(out)
 
-KINDS = [(b"\xff\xd8\xff", "jpg"), (b"\x89PNG\r\n\x1a\n", "png"), (b"GIF8", "gif")]
-
 @app.post("/api/upload")
 def upload():
     me(); f = request.files.get("file"); data = f.read() if f else b""
-    ext = next((e for magic, e in KINDS if data.startswith(magic)), "webp" if data[:4] == b"RIFF" and data[8:12] == b"WEBP" else None)
+    ext = picture_type(data)
     if not ext and b"%PDF-" in data[:1024]: ext = "pdf"
     if not ext or (request.form.get("type") == "pdf") != (ext == "pdf"):
         raise Stop(400, "Please choose a PDF." if request.form.get("type") == "pdf" else "Please choose a JPG, PNG, WebP or GIF image.")
@@ -380,6 +442,14 @@ def upload():
 
 
 # ---------- command line ----------
+NEW_WORDING = [
+    ("blade walker is a digital literary magazine for poetry, fiction, essays and the forms", "blade walker is a digital literary magazine for poetry, fiction, essays, visual art and the forms"),
+    ("Poetry, fiction, essays, hybrid work. Strange is welcome.", "Poetry, fiction, essays, hybrid work and visual art. Strange is welcome."),
+    ("Send us poetry, fiction, essays and hybrid work. There's no fee", "Send us poetry, fiction, essays, hybrid work and visual art. There's no fee"),
+    ("Prose: one piece, up to 5,000 words.\n", "Prose: one piece, up to 5,000 words. Visual art: one image (JPG, PNG, WebP or GIF, up to 20 MB). Photography, collage, illustration, comics and digital work are all welcome.\n"),
+    ("you don't need an account.\n\nPoetry:", "you don't need an account.\n\nWe don't accept AI-made work, in any category.\n\nPoetry:"),
+]
+
 def main():
     db = connect(); cur = db.cursor(); run = lambda s, a=(): (cur.execute(s, a), cur)[1]
     if sys.argv[1:] == ["init"]:
@@ -388,6 +458,17 @@ def main():
         for key in ("site", "issues"):
             if not run("select 1 from content where key=%s", (key,)).fetchone():
                 run("insert into content (key, data) values (%s,%s)", (key, json.dumps(clean(key, json.loads((HERE / "seed" / f"{key}.json").read_text())))))
+        # The old city pictures are gone. Slides still using one go back to the default pattern.
+        data = run("select data from content where key='site' order by id desc limit 1").fetchone()["data"]
+        old = [s for s in data["slides"] if s["image"].startswith("art/")]
+        for s in old: s["image"] = s["alt"] = ""
+        # Starting text that nobody has edited gets the version that mentions visual art.
+        before = json.dumps(data)
+        for a, b in NEW_WORDING:
+            data["mission"]["body"] = data["mission"]["body"].replace(a, b)
+            data["submissions"]["guidelines"] = data["submissions"]["guidelines"].replace(a, b)
+            for s in data["slides"]: s["text"] = s["text"].replace(a, b)
+        if old or json.dumps(data) != before: run("insert into content (key, data) values ('site',%s)", (json.dumps(data),))
     elif len(sys.argv) == 4 and sys.argv[1] == "admin" and EMAIL.fullmatch(sys.argv[3]):
         email = sys.argv[3].lower()
         run("insert into editors (email,name,role) values (%s,%s,'admin') on conflict (email) do update set role='admin', name=excluded.name", (email, line(sys.argv[2])))

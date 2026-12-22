@@ -16,6 +16,7 @@ DATA_DIR="/srv/bladewalker/data"
 RESEND_API_KEY="$KEY"
 MAIL_FROM="blade walker <submissions@$DOMAIN>"
 REPLY_TO="$REPLY"
+OPENAI_API_KEY=""
 ENV
   umask 022
 fi

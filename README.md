@@ -65,6 +65,17 @@ Log in at **bladewalker.art/desk**.
 
 The website's text and images live on the droplet, not in this repository. `app/seed/` is only the starting text.
 
+## Checking images for AI
+Each submitted image is checked for AI labels inside the file (Content Credentials, IPTC labels, leftover generator settings).
+Editors see the result next to the image. Nothing is declined automatically.
+
+To also check for the SynthID watermark in images from ChatGPT and other OpenAI tools, create an API key at platform.openai.com, then on the droplet
+run `nano /etc/bladewalker.env`, set `OPENAI_API_KEY="your key"` (add the line if it isn't there), and run `systemctl restart bladewalker`.
+Submitted images are then sent to OpenAI for that check, without the writer's name.
+
+Google has no open way to check automatically for the SynthID watermark it puts in Gemini images. Editors can check those by hand at synthid.com.
+A clean result never proves that a person made the image.
+
 ## Running it
 | Task | On the droplet |
 |---|---|
@@ -75,6 +86,6 @@ The website's text and images live on the droplet, not in this repository. `app/
 
 - **Backups:** DigitalOcean's daily backup covers the whole droplet, including PDFs and manuscripts. A copy of the database is also saved each night
   in `/srv/bladewalker/backups` and kept for 14 days.
-- **Limits:** submissions up to 10 MB, 5 an hour from one connection. PDFs and images up to 50 MB.
+- **Limits:** submitted writing up to 10 MB and images up to 20 MB, 5 submissions an hour from one connection. PDFs and images up to 50 MB.
 - **Secrets:** they live only in `/etc/bladewalker.env` on the droplet. Never commit them. This repository is public.
 - Open files from strangers with care, as with any email attachment.

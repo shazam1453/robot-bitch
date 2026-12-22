@@ -5,6 +5,7 @@ const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(k => k != null)); return n; };
 const TABS = [["new", "New"], ["in_review", "In review"], ["accepted", "Accepted"], ["declined", "Declined"]];
 const LABEL = Object.fromEntries(TABS), PAGE = 100;
+const kind = r => r.genre === "art" ? "visual art" : r.genre;
 const when = d => new Date(d).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
 let me = null, team = [], rows = [], tab = "new", openId = null, seq = 0, toastT;
 
@@ -67,7 +68,7 @@ function start() {
   const tally = r => { const c = { yes: 0, maybe: 0, no: 0 }; r.votes.forEach(v => c[v.vote]++); return `${c.yes} yes, ${c.maybe} maybe, ${c.no} no`; };
   function drawList() {
     $("list").replaceChildren(...(rows.length ? rows.map(r => {
-      const b = el("button", { type: "button", onclick: () => run(null, () => openSub(r.id)) }, el("b", { textContent: r.title }), el("span", { textContent: `${r.name} · ${r.genre} · ${when(r.created_at)}` }), el("span", { textContent: r.votes.length ? tally(r) : "No votes yet" }));
+      const b = el("button", { type: "button", onclick: () => run(null, () => openSub(r.id)) }, el("b", { textContent: r.title }), el("span", { textContent: `${r.name} · ${kind(r)} · ${when(r.created_at)}` }), el("span", { textContent: r.votes.length ? tally(r) : "No votes yet" }), r.ai_check?.found.length ? el("span", { className: "flag", textContent: "AI marker found" }) : null);
       b.setAttribute("aria-current", r.id === openId); return el("li", {}, b);
     }) : [el("li", { className: "soft", textContent: "Nothing here." })]));
   }
@@ -90,8 +91,10 @@ function start() {
     const body = el("textarea", { rows: 3, maxLength: 4000 });
     const parts = [
       el("button", { id: "back", type: "button", className: "link", textContent: "← Back to list", onclick: () => run(null, () => openSub(null)) }),
-      el("div", { className: "block" }, el("h1", { textContent: r.title }), el("div", { className: "meta" }, ...[r.name, r.email, r.genre, "Sent " + when(r.created_at), LABEL[r.status]].map(t => el("span", { textContent: t })))),
+      el("div", { className: "block" }, el("h1", { textContent: r.title }), el("div", { className: "meta" }, ...[r.name, r.email, kind(r), "Sent " + when(r.created_at), LABEL[r.status]].map(t => el("span", { textContent: t })))),
       el("div", { className: "row" }, el("a", { className: "btn", href: `/api/submissions/${id}/file`, textContent: "Download " + r.file_name })),
+      r.ai_check ? el("img", { className: "work", src: `/api/submissions/${id}/file?view=1`, alt: "Submitted image: " + r.title }) : null,
+      r.ai_check ? aiBox(r, btn) : null,
       r.cover_note ? el("div", { className: "block" }, el("h3", { textContent: "Cover note" }), el("p", { className: "pre", textContent: r.cover_note })) : null,
       undecided ? el("div", { className: "block" }, el("h3", { textContent: "Your vote" }), el("div", { className: "row" }, ...votes)) : null,
       r.votes.length ? el("p", { className: "soft", textContent: r.votes.map(v => `${nameOf(v.editor_email)}: ${v.vote}`).join(" · ") }) : null,
@@ -108,6 +111,16 @@ function start() {
       me.role === "admin" ? btn("Delete submission…", async () => sure("Delete this submission?", `“${r.title}” by ${r.name}, its file, notes and votes will be removed for good.`, "Delete", async () => { await api("DELETE", "submissions/" + id); openId = null; toast("Deleted."); await load(); }), "link") : null,
     ];
     box.replaceChildren(...parts.filter(Boolean));
+  }
+
+  function aiBox(r, btn) {
+    const c = r.ai_check, site = el("a", { href: "https://synthid.com", target: "_blank", rel: "noopener", textContent: "synthid.com" });
+    const lines = c.found.length ? c.found.map(t => el("p", { className: "flag", textContent: t })) : [el("p", { textContent: "No AI markers found. That doesn't prove a person made it: markers can be removed, and many AI tools don't add any." })];
+    if (c.signed && !c.found.length) lines.push(el("p", { textContent: "The file has signed Content Credentials, which some cameras and editing apps add. They don't mention AI." }));
+    lines.push(el("p", { className: "soft", textContent: { found: "", none: "Checked for OpenAI's SynthID watermark: not found.", failed: "The SynthID check for OpenAI images didn't finish. Try again in a few minutes." }[c.synthid] ?? "The file's labels were checked, but not the SynthID watermark." }));
+    lines.push(el("p", { className: "soft" }, "For images from Google Gemini and other tools that use SynthID, download the image and check it at ", site, "."));
+    return el("div", { className: "block ai" }, el("h3", { textContent: "AI markers" }), ...lines.filter(l => l.textContent),
+      el("div", { className: "row" }, btn("Check again", async () => { await api("POST", `submissions/${r.id}/check`, {}); toast("Checked."); await load(); })));
   }
 
   const TEXT = {
@@ -129,7 +142,7 @@ function start() {
       hint: "The issue with the latest release date shows as the current issue.",
       fields: [["title", "Title"], ["number", "Issue number", "number"], ["date", "Release date", "date"], ["description", "Short description", "area"], ["pdf", "PDF", "pdf", "Up to 50 MB. Smaller files open faster for readers."], ["pdf_url", "Or a link to the PDF", "url", "Only if the file is stored somewhere else. Starts with https://"], ["cover", "Cover image", "image", "Optional. Tall images (3:4) work best."]] },
     slides: { name: "Banner", file: "site", list: d => d.slides, one: "slide", label: s => s.title || "Untitled slide", blank: () => ({ image: "", alt: "", title: "", text: "" }),
-      fields: [["image", "Image", "image", "Wide images (about 1600×700) work best."], ["alt", "Image description", "", "For readers who can't see the image."], ["title", "Caption title"], ["text", "Caption text"]] },
+      fields: [["image", "Image", "image", "Wide images (about 1600×700) work best. Leave it empty for the default pattern."], ["alt", "Image description", "", "For readers who can't see the image."], ["title", "Caption title"], ["text", "Caption text"]] },
     mission: { name: "Mission", file: "site", obj: d => d.mission ??= {}, fields: [["lead", "Opening line", "area"], ["body", "Body", "big", "Leave a blank line between paragraphs."]] },
     staff: { name: "Who we are", file: "site", list: d => d.staff, one: "person", label: p => p.name || "New person", blank: () => ({ name: "", role: "", photo: "", bio: "" }),
       hint: "People appear on the site in this order.", fields: [["name", "Name"], ["role", "Role"], ["photo", "Headshot", "image", "Optional. Initials show until there's a photo."], ["bio", "Bio", "area"]] },

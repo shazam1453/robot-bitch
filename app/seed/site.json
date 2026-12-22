@@ -1,33 +1,33 @@
 {
   "slides": [
     {
-      "image": "art/city-magenta.jpg",
-      "alt": "A person with an umbrella walks through a rainy neon city at night.",
+      "image": "",
+      "alt": "",
       "title": "Issue 01: Soft Machines",
       "text": "New poems and short fiction on tenderness, hardware and the ghost in both."
     },
     {
-      "image": "art/city-teal.jpg",
-      "alt": "A person with an umbrella walks through a rainy neon city at night.",
+      "image": "",
+      "alt": "",
       "title": "Cover art by a reader",
       "text": "Our editors pick one piece of reader-submitted art for every issue."
     },
     {
-      "image": "art/city-amber.jpg",
-      "alt": "A person with an umbrella walks through a rainy neon city at night.",
+      "image": "",
+      "alt": "",
       "title": "Submissions open in spring",
-      "text": "Poetry, fiction, essays, hybrid work. Strange is welcome."
+      "text": "Poetry, fiction, essays, hybrid work and visual art. Strange is welcome."
     },
     {
-      "image": "art/city-indigo.jpg",
-      "alt": "A person with an umbrella walks through a rainy neon city at night.",
+      "image": "",
+      "alt": "",
       "title": "From the archive",
       "text": "Revisit the work that made us want to start this thing."
     }
   ],
   "mission": {
     "lead": "We publish writing that sounds like it was built in a garage at 3 a.m. and plugged straight into the wall.",
-    "body": "blade walker is a digital literary magazine for poetry, fiction, essays and the forms that don't have names yet. We're interested in work about bodies and machines, labor and longing, the parts of ourselves we automate and the parts we refuse to.\n\nWe read everything with care and pay attention to voices that get filtered out elsewhere. New issues go live online, free to read, forever. No paywalls, no algorithms deciding who gets seen."
+    "body": "blade walker is a digital literary magazine for poetry, fiction, essays, visual art and the forms that don't have names yet. We're interested in work about bodies and machines, labor and longing, the parts of ourselves we automate and the parts we refuse to.\n\nWe read everything with care and pay attention to voices that get filtered out elsewhere. New issues go live online, free to read, forever. No paywalls, no algorithms deciding who gets seen."
   },
   "staff": [
     {
@@ -69,7 +69,7 @@
   ],
   "submissions": {
     "open": false,
-    "guidelines": "Send us poetry, fiction, essays and hybrid work. There's no fee, and you don't need an account.\n\nPoetry: up to five poems in one file. Prose: one piece, up to 5,000 words.\n\nSimultaneous submissions are fine. Just let us know if your piece is taken elsewhere.",
+    "guidelines": "Send us poetry, fiction, essays, hybrid work and visual art. There's no fee, and you don't need an account.\n\nWe don't accept AI-made work, in any category.\n\nPoetry: up to five poems in one file. Prose: one piece, up to 5,000 words. Visual art: one image (JPG, PNG, WebP or GIF, up to 20 MB). Photography, collage, illustration, comics and digital work are all welcome.\n\nSimultaneous submissions are fine. Just let us know if your piece is taken elsewhere.",
     "closed_message": "Submissions are closed right now. Please check back soon."
   }
 }
