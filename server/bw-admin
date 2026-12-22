@@ -1,0 +1,4 @@
+#!/bin/bash
+# Add an admin, or make a new password link for one:  bw-admin "Full Name" email@example.com
+set -a; . /etc/bladewalker.env; set +a
+cd /; exec runuser -u bladewalker -- /usr/bin/python3 -B /srv/bladewalker/code/app/server.py admin "$@"

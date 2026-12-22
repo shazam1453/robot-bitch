@@ -1,0 +1,40 @@
+#!/bin/bash
+# Runs every minute. If GitHub's main branch has something new, put it live.
+# If the new version won't start, go back to the last one that worked.
+set -uo pipefail
+exec 9>/run/bw-update.lock; flock -n 9 || exit 0
+CODE=/srv/bladewalker/code STATE=/var/lib/bladewalker
+cd "$CODE" || exit 1
+git() { runuser -u bwdeploy -- /usr/bin/git "$@"; }
+domain=$(sed -n 's|^SITE_URL="\?https\?://\([^"/]*\).*|\1|p' /etc/bladewalker.env)
+
+apply() {
+  sed "s/__DOMAIN__/$domain/g" server/Caddyfile > "$STATE/Caddyfile.new" || return 1
+  if ! cmp -s "$STATE/Caddyfile.new" /etc/caddy/Caddyfile; then
+    caddy validate --adapter caddyfile --config "$STATE/Caddyfile.new" >/dev/null 2>&1 || { echo "Caddyfile has a mistake"; return 1; }
+    install -m 644 "$STATE/Caddyfile.new" /etc/caddy/Caddyfile && systemctl reload caddy || return 1
+  fi
+  if ! cmp -s server/bladewalker.service /etc/systemd/system/bladewalker.service; then
+    install -m 644 server/bladewalker.service /etc/systemd/system/ && systemctl daemon-reload || return 1
+  fi
+  systemctl restart bladewalker || return 1
+  for _ in $(seq 20); do curl -fs -m 2 http://127.0.0.1:8000/api/health >/dev/null && return 0; sleep 1; done
+  echo "the app didn't start"; return 1
+}
+
+if [ "${1:-}" = first ]; then apply; exit; fi
+git fetch -q origin main || exit 1
+old=$(git rev-parse HEAD) new=$(git rev-parse origin/main)
+[ "$old" = "$new" ] && exit 0
+[ "$new" = "$(cat "$STATE/bad" 2>/dev/null)" ] && exit 0
+changed=$(git diff --name-only "$old" "$new")
+git reset -q --hard "$new" || exit 1
+# Page and design changes are live already. Only server changes need a restart.
+if ! grep -qE '^(app|server)/' <<<"$changed"; then echo "live: $new"; exit 0; fi
+if apply; then
+  install -m 755 server/bw-update /usr/local/bin/bw-update.new && mv /usr/local/bin/bw-update.new /usr/local/bin/bw-update
+  echo "live: $new"
+else
+  echo "$new" > "$STATE/bad"; git reset -q --hard "$old"; apply
+  echo "PROBLEM: $new didn't work, so the site is still on $old. Push a fix to try again."; exit 1
+fi

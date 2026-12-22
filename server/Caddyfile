@@ -1,0 +1,48 @@
+# Web server. setup.sh and bw-update fill in __DOMAIN__. HTTPS certificates are automatic.
+www.__DOMAIN__ {
+	redir https://__DOMAIN__{uri} permanent
+}
+
+__DOMAIN__ {
+	encode gzip
+	header {
+		-Server
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		Strict-Transport-Security max-age=31536000
+	}
+	request_body {
+		max_size 55MB
+	}
+
+	handle /api/* {
+		reverse_proxy 127.0.0.1:8000
+	}
+	handle /content/* {
+		reverse_proxy 127.0.0.1:8000
+	}
+	handle /uploads/* {
+		root * /srv/bladewalker/data/public
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+	redir /desk /desk/
+	redir /submit /submit.html
+	redir /admin* /desk/
+	handle {
+		root * /srv/bladewalker/code/public
+		header Cache-Control no-cache
+		file_server
+	}
+
+	handle_errors {
+		@missing expression {http.error.status_code} == 404
+		handle @missing {
+			root * /srv/bladewalker/code/public
+			rewrite * /404.html
+			file_server
+		}
+		respond "The site is restarting. Please try again in a moment." {http.error.status_code}
+	}
+}

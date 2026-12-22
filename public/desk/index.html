@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https:; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Editor's desk · blade walker</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;800&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="desk.css">
+</head>
+<body>
+<header><span class="logo">blade <b>walker</b> <i>editor's desk</i></span>
+  <nav id="nav" hidden><button id="t-subs" type="button">Submissions</button><button id="t-site" type="button">Website</button><button id="t-team" type="button">Team</button><button id="out" type="button">Log out</button></nav></header>
+<p id="toast" role="status" hidden></p>
+
+<main id="auth" class="narrow" hidden>
+  <form id="login"><h1>Editor's desk</h1>
+    <label>Email<input id="l-email" type="email" autocomplete="username" required></label>
+    <label>Password<input id="l-pass" type="password" autocomplete="current-password" required></label>
+    <button class="btn" type="submit">Log in</button>
+    <button class="link" id="forgot" type="button">Forgot your password?</button></form>
+  <form id="setpass" hidden><h1>Choose a password</h1>
+    <p class="soft">Use at least 10 characters.</p>
+    <label>New password<input id="n-pass" type="password" autocomplete="new-password" minlength="10" required></label>
+    <button class="btn" type="submit">Save password</button></form>
+  <div id="plain" hidden><h1 id="p-title"></h1><p id="p-text"></p></div>
+</main>
+
+<main id="subs" class="split" hidden>
+  <section class="listcol" aria-label="Submissions">
+    <div class="tabs" id="tabs"></div>
+    <div class="filters"><label>Category<select id="genre"><option value="">All</option><option value="poetry">Poetry</option><option value="fiction">Fiction</option><option value="essay">Essay</option><option value="hybrid">Hybrid</option></select></label>
+      <label>Search<input id="q" type="search" placeholder="Title or name"></label></div>
+    <ul id="list"></ul><button class="btn ghost" id="more" type="button" hidden>Load more</button>
+  </section>
+  <section id="detail" aria-label="Selected submission"></section>
+</main>
+
+<main id="site" class="narrow wide" hidden>
+  <div class="row head"><h1>Website</h1><a class="link" href="/" target="_blank" rel="noopener">View the site</a></div>
+  <div class="tabs" id="stabs"></div>
+  <div id="sbody" class="block"></div>
+  <div class="bar" id="bar" hidden><span id="b-text"></span><button class="btn" id="b-go" type="button">Publish</button><button class="btn ghost" id="b-undo" type="button">Discard changes</button></div>
+</main>
+
+<main id="team" class="narrow wide" hidden>
+  <h1>Team</h1><ul id="people"></ul>
+  <form id="invite" hidden><h2>Invite an editor</h2>
+    <label>Name<input id="i-name" maxlength="80" required></label><label>Email<input id="i-email" type="email" required></label>
+    <label>Role<select id="i-role"><option value="editor">Editor: reviews submissions, edits the website</option><option value="admin">Admin: also manages the team, deletes submissions</option></select></label>
+    <button class="btn" type="submit">Send invite</button></form>
+  <div id="i-link" class="fields" hidden><label><span id="i-text"></span><input id="i-url" readonly></label></div>
+</main>
+
+<dialog id="decide"><form method="dialog"><h2 id="d-title"></h2><p class="soft" id="d-to"></p>
+  <label>Email to the writer<textarea id="d-msg" rows="12" maxlength="10000"></textarea></label>
+  <div class="row"><button class="btn" id="d-go" type="button"></button><button class="btn ghost" value="cancel">Cancel</button></div></form></dialog>
+<dialog id="sure"><form method="dialog"><h2 id="s-title"></h2><p id="s-text"></p>
+  <div class="row"><button class="btn" id="s-go" type="button"></button><button class="btn ghost" value="cancel">Cancel</button></div></form></dialog>
+<script src="desk.js"></script>
+</body>
+</html>
