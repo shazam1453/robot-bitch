@@ -1,24 +1,51 @@
-/* robot bitch — site script.
+/* blade walker — site script.
    All content comes from content/site.json and content/issues.json,
    which editors change through the content manager at /admin/. */
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const url = u => { u = String(u || ""); return /^(https:\/\/|\/(?!\/)|[\w-][\w./-]*$)/.test(u) ? esc(u) : ""; };
+const url = u => { u = String(u || ""); return /^(https:\/\/|\/(?![\/\\])|(?![a-z][a-z0-9+.-]*:)[^\/\\])/i.test(u) ? esc(u) : ""; };
 
-/* placeholder art for slides and covers without an image */
-const art = (h, i) => {
-  const c1 = `hsl(${h} 90% 55%)`, c2 = `hsl(${(h + 40) % 360} 70% 22%)`, c3 = `hsl(${(h + 180) % 360} 80% 70%)`;
-  const lines = Array.from({ length: 9 }, (_, k) => {
-    const y = 60 + k * 70, x = 120 + ((k * 137 + i * 61) % 600);
-    return `<path d="M0 ${y} H${x} l40 40 H1600" stroke="${c3}" stroke-opacity=".35" stroke-width="3" fill="none"/><circle cx="${x}" cy="${y}" r="7" fill="${c3}" fill-opacity=".6"/>`;
-  }).join("");
+/* placeholder art for slides and covers without an image: a walker in a rainy neon city */
+const SKIES = [["#160b2b", "#d01e6c", "#2de2e6", "#ffd84a"], ["#04161f", "#0c8f98", "#ff2d87", "#ffd84a"], ["#1c0d10", "#dc6b1c", "#2de2e6", "#ff2d87"], ["#0b0f30", "#4b45d8", "#ff2d87", "#2de2e6"]];
+const art = i => {
+  const [top, haze, n1, n2] = SKIES[i % SKIES.length], id = "a" + i + Math.random().toString(36).slice(2, 7);
+  let seed = 97 + (i % SKIES.length) * 1013;
+  const rnd = (a, b) => { seed = (seed * 16807) % 2147483647; return Math.round(a + (seed / 2147483647) * (b - a)); };
+  /* one row of towers, with a gap left around the walker */
+  const row = (fill, lo, hi, wMin, wMax, gap, lit) => {
+    let d = "", win = "";
+    for (let x = -20; x < 1620;) {
+      const w = rnd(wMin, wMax), y = rnd(lo, hi);
+      if (x + w < 960 - gap || x > 960 + gap) {
+        d += `M${x} 540V${y}h${Math.round(w * .3)}v-${rnd(8, 34)}h${Math.round(w * .4)}V${y}H${x + w}V540z`;
+        if (lit) for (let wy = y + 16; wy < 500; wy += 20) for (let wx = x + 10; wx < x + w - 12; wx += 16) if (rnd(0, 9) < 3) win += `M${wx} ${wy}h7v9h-7z`;
+      }
+      x += w + rnd(2, 16);
+    }
+    return `<path d="${d}" fill="${fill}"/><path d="${win}" fill="${n2}" fill-opacity=".55"/>`;
+  };
+  const sign = (x, y, h, c) => {
+    let marks = "";
+    for (let k = y + 14; k < y + h - 16; k += 30) marks += `M${x + 9} ${k}h22M${x + 9 + rnd(0, 16)} ${k}v16M${x + 9} ${k + 16}h${rnd(10, 22)}`;
+    return `<g stroke="${c}" fill="none"><rect x="${x - 6}" y="${y - 6}" width="52" height="${h + 12}" stroke-width="14" stroke-opacity=".18"/><rect x="${x}" y="${y}" width="40" height="${h}" fill="#07080c" stroke-width="3"/><path d="${marks}" stroke-width="4"/></g>
+      <rect x="${x + 4}" y="545" width="32" height="${Math.round(h * .5)}" fill="${c}" fill-opacity=".28"/>`;
+  };
+  let rain = "";
+  for (let k = 0; k < 110; k++) { const l = rnd(18, 52); rain += `M${rnd(0, 1640)} ${rnd(-20, 690)}l-${Math.round(l * .28)} ${l}`; }
   return `<svg viewBox="0 0 1600 700" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <rect width="1600" height="700" fill="${c2}"/>${lines}
-    <circle cx="${1100 - i * 90}" cy="300" r="230" fill="${c1}"/>
-    <circle cx="${1100 - i * 90}" cy="300" r="120" fill="${c2}"/>
-    <circle cx="${1140 - i * 90}" cy="270" r="38" fill="#fff"/>
-    <rect x="${780 - i * 90}" y="560" width="640" height="26" rx="13" fill="${c1}" fill-opacity=".8"/>
+    <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset=".1" stop-color="${top}"/><stop offset="1" stop-color="${haze}"/></linearGradient></defs>
+    <rect width="1600" height="545" fill="url(#${id})"/>
+    <g opacity=".45">${row(top, 120, 330, 70, 150, 0, false)}</g>
+    ${row("#0d0e17", 90, 380, 90, 190, 150, true)}
+    <rect y="538" width="1600" height="162" fill="#07080c"/>
+    <path d="M820 540h280l90 160H730z" fill="${haze}" fill-opacity=".38"/>
+    ${sign(752, 210, 200, n1)}${sign(1136, 150, 260, n2)}${sign(1330, 270, 150, n1)}${sign(420, 190, 170, n2)}
+    <g fill="#07080c"><path d="M868 392q92-92 184 0l-30-9-31 9-31-9-31 9-31-9z"/><path d="M957 330h5v120h-5z"/><circle cx="948" cy="414" r="15"/>
+      <path d="M931 432l34-2 12 40 12 62-22 4-6 48-13 0 1-46-14 2-24 45-13-5 22-50-8-2z"/></g>
+    <path d="M868 392q92-92 184 0" fill="none" stroke="${n1}" stroke-width="4"/>
+    <path d="M966 432l12 38 11 61" fill="none" stroke="${n1}" stroke-width="3"/>
+    <path d="${rain}" stroke="#fff" stroke-opacity=".28" stroke-width="2"/>
   </svg>`;
 };
 
@@ -32,10 +59,10 @@ const mark = () => { cur = Math.round(track.scrollLeft / (track.clientWidth || 1
 const stop = () => { clearInterval(timer); timer = null; };
 
 function renderSlides(list) {
-  if (!list.length) list = [{ title: "robot bitch", text: "A digital literary magazine." }];
+  if (!list.length) list = [{ title: "blade walker", text: "A digital literary magazine." }];
   track.innerHTML = list.map((s, i) => `
     <figure class="slide" style="margin:0" aria-roledescription="slide" aria-label="${i + 1} of ${list.length}">
-      ${url(s.image) ? `<img src="${url(s.image)}" alt="${esc(s.alt || s.title)}">` : art((i * 70 + 330) % 360, i)}
+      ${url(s.image) ? `<img src="${url(s.image)}" alt="${esc(s.alt || s.title)}">` : art(i)}
       <figcaption>${s.title ? `<h3>${esc(s.title)}</h3>` : ""}${s.text ? `<p>${esc(s.text)}</p>` : ""}</figcaption>
     </figure>`).join("");
   dots.innerHTML = list.map((s, i) => `<button aria-label="Slide ${i + 1}${s.title ? ": " + esc(s.title) : ""}"></button>`).join("");
@@ -118,7 +145,7 @@ const fmtDate = d => {
 };
 const coverHTML = it => url(it.cover)
   ? `<img src="${url(it.cover)}" alt="Cover of ${esc(it.title)}">`
-  : art(((Number(it.number) || 1) * 67) % 360, (Number(it.number) || 0) % 4) + `<span class="cn">No. ${esc(it.number)}</span>`;
+  : art(Math.abs(Math.trunc(Number(it.number)) || 0)) + `<span class="cn">No. ${esc(it.number)}</span>`;
 const pdfOf = it => url(it.pdf_url) || url(it.pdf);
 const readAttrs = it => `href="${pdfOf(it)}" target="_blank" rel="noopener"`;
 

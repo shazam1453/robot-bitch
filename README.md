@@ -1,129 +1,80 @@
-# robot bitch — website
+# blade walker
 
-A static website for the digital literary magazine **robot bitch**, hosted free on
-GitHub Pages at your own domain. Editors and admins log in at `/admin/` to update
-issues, banner slides, the mission text and staff bios. No coding needed after setup.
+The website for **blade walker**, a digital literary magazine, with submissions and an editors' desk.
+Everything runs on one DigitalOcean droplet.
 
-**How it works:** everything lives in one GitHub repository. Whenever anything changes
-on the `main` branch (you pushing code, or an editor saving in the content manager),
-GitHub automatically republishes the site, usually within a minute or two.
-DecapBridge handles editor logins, so editors don't need GitHub accounts.
+| Folder | What it is |
+|---|---|
+| `public/` | The website, the Submit page and the desk (`public/desk/`) |
+| `app/` | The server app (Python) and the Postgres tables |
+| `server/` | Droplet setup, web server settings and auto-update |
+
+## Setting it up (about 30 minutes, plus waiting for DNS)
+
+**1. Create the droplet.** In DigitalOcean: Ubuntu **24.04**, Basic, 1 GB of memory, with your SSH key. Turn on daily backups. Note its IP address.
+
+**2. Point the domain at it.** In Squarespace, open the DNS settings for bladewalker.art. Delete the default website records
+(four `A` records and the `www` `CNAME`), then add:
+
+| Type | Name | Value |
+|---|---|---|
+| A | @ | your droplet's IP |
+| A | www | your droplet's IP |
+
+**3. Set up email.** Sign up at resend.com, add the domain `bladewalker.art`, and add the DNS records it shows you in Squarespace.
+Then create an API key. You can do this later: the site works without it, but no emails go out.
+
+**4. Push this repository to GitHub**, if you haven't. It has to be public for the droplet to read it.
+
+**5. Run the setup.** In Terminal:
 
 ```
-public/                 ← everything in here is the live website
-  index.html            the site
-  app.js                loads the content, runs the slideshows and Issues page
-  404.html              "page not found"
-  favicon.svg, og.png   browser-tab icon and link-preview image
-  content/site.json     banner slides, mission, staff   (editors change this)
-  content/issues.json   issues                          (editors change this)
-  uploads/              images and PDFs editors upload
-  admin/index.html      the content manager (Decap CMS)
-  admin/config.yml      what editors can change, and login settings
-.github/workflows/pages.yml   publishes public/ to GitHub Pages on every change
-package.json            local preview tools (optional)
-README.md               this file (not served on the website)
+ssh root@YOUR.DROPLET.IP
+curl -fsSLO https://raw.githubusercontent.com/shazam1453/robot-bitch/main/server/setup.sh
+bash setup.sh
 ```
 
----
+It asks for the domain, the Resend key, an inbox for writers' replies, and your name and email.
+At the end it prints a link. Open it to choose your password. The link needs step 2 to be working first,
+which can take a few hours. If it expires, run `bw-admin "Your Name" you@example.com` on the droplet for a new one.
 
-## One-time setup (about 30 minutes, plus waiting for DNS)
+**6. Clean up the old setup.** On GitHub, go to Settings → Pages and unpublish the site. Remove the site from DecapBridge and delete
+the GitHub token you made for it. In Squarespace, forward robotbitch.art to `https://bladewalker.art`.
 
-You need: a GitHub account (free), a DecapBridge account (free), and your domain.
+## Deploying
+Push to `main`. The droplet checks GitHub every minute and updates itself. If a new version won't start, it goes back to the last one that worked.
 
-### 1. Put the files on GitHub
-1. Create a new **public** repository named `robot-bitch`. (Free GitHub accounts can only
-   publish Pages from public repositories. That's fine here: everything in it is public
-   on the website anyway, and no passwords are stored in it.)
-2. Push the contents of this folder to the `main` branch, or upload them on github.com
-   (**Add file → Upload files**). Make sure `public/` and `.github/` come through. Some
-   computers hide folders starting with a dot; pushing with git avoids that.
+To see what happened: `journalctl -u bw-update -n 20` on the droplet.
 
-### 2. Turn on GitHub Pages
-1. In the repository, go to **Settings → Pages**.
-2. Under **Build and deployment → Source**, choose **GitHub Actions**.
-3. Go to the **Actions** tab. Run **Publish site** (or push any change); when it finishes,
-   the site is live at `https://YOUR-GITHUB-NAME.github.io/robot-bitch/`. Everything works at that
-   address, so you can run the site there as long as you like. Step 3 is optional until
-   you're ready to use your own domain.
+## Running it on your own computer
+Start Postgres (open Postgres.app), then:
 
-### 3. Connect your domain (optional, whenever you're ready)
-1. In **Settings → Pages → Custom domain**, enter your domain (e.g. `robotbitch.com`) and save.
-   Do this before changing DNS.
-2. At the registrar where you bought the domain, open its DNS settings and add:
+```
+./dev.sh
+```
 
-   | Type  | Name / Host | Value                       |
-   |-------|-------------|-----------------------------|
-   | A     | @           | 185.199.108.153             |
-   | A     | @           | 185.199.109.153             |
-   | A     | @           | 185.199.110.153             |
-   | A     | @           | 185.199.111.153             |
-   | CNAME | www         | YOUR-GITHUB-NAME.github.io  |
+Open http://localhost:8000. The local login is printed in the terminal, along with any emails the site would have sent.
+Local text, uploads and submissions are separate from the live site. Press Ctrl+C to stop.
 
-   Delete any "parking page" or forwarding records the registrar added by default for `@` or `www`.
-3. Wait for DNS to update (minutes to a few hours). Then, back in **Settings → Pages**, tick
-   **Enforce HTTPS**. It can take up to a day for that option to become available.
+## For editors
+Log in at **bladewalker.art/desk**.
 
-### 4. Set up editor logins with DecapBridge
-1. Sign up at **decapbridge.com** and add a new site.
-2. Connect it to the `robot-bitch` GitHub repository (follow DecapBridge's steps; it may ask
-   you to create a GitHub access token for that repository).
-3. Enter your site's address (your domain, or the github.io address for now) as the site URL.
-4. DecapBridge shows a `backend:` block for `config.yml`. Copy it.
+- **Submissions:** read, vote, leave notes, accept or decline. You can edit the email before it's sent.
+- **Website:** issues, banner, mission, staff and the Submit page, including opening and closing submissions. Changes are live as soon as you click **Publish**.
+- **Team** (admins): invite or remove editors.
 
-### 5. Finish the settings
-1. Edit `public/admin/config.yml`: replace the whole `backend:` block at the top with
-   the one from DecapBridge, and set `site_url` and `display_url` to your domain.
-2. Edit `public/index.html`: change `content="/og.png"` (the `og:image` line) to the full
-   address, e.g. `https://robotbitch.com/og.png`, so link previews show the image.
-3. Commit and push. The site republishes automatically.
+The website's text and images live on the droplet, not in this repository. `app/seed/` is only the starting text.
 
-### 6. Invite editors
-In DecapBridge, invite each editor by email. They set a password (or use Google/Microsoft)
-and log in at **yoursite.com/admin/**, or with the **Editor login** button in the footer.
+## Running it
+| Task | On the droplet |
+|---|---|
+| Change the email key or reply address | `nano /etc/bladewalker.env`, then `systemctl restart bladewalker` |
+| See errors | `journalctl -u bladewalker -n 50` |
+| New password link for an admin | `bw-admin "Name" email` |
+| Install all updates | `apt update && apt upgrade -y && reboot` (monthly is plenty) |
 
----
-
-## For editors: everyday tasks
-
-Log in at **yoursite.com/admin/**.
-
-- **Add a new issue:** Issues → All issues → **Add Issue**. Fill in the title, number and
-  release date. Upload the PDF, or paste a link to it in **Issue PDF (link)** if it's stored
-  elsewhere. Add a cover image if you have one. Click **Publish**.
-  The issue with the latest release date becomes the current issue; older ones move to the archive.
-- **Change the banner:** Homepage → Banner, mission and staff → Banner slideshow.
-  Add, remove or drag slides to reorder. Wide images (about 1600×700) look best.
-- **Edit the mission:** same page, Mission. Leave a blank line between paragraphs.
-- **Add or edit staff:** same page, Who we are. Drag to reorder.
-
-Changes appear on the live site a minute or two after you publish.
-
----
-
-## For developers
-
-- **Deploying code changes:** push to `main`. The **Publish site** workflow republishes
-  `public/`. Editors' saves are commits to `main` too, so pull before you push.
-- **Local preview** (needs Node.js):
-  ```
-  npm install
-  npm run dev
-  ```
-  Site at **http://localhost:3000**, content manager at **http://localhost:3000/admin/**.
-  Locally the editor saves straight to the files on your computer (no login).
-
----
-
-## Things to know
-
-- **Size limit.** A published GitHub Pages site can be at most 1 GB, and GitHub rejects single
-  files over 100 MB. Compress PDFs (export at screen quality; aim for under 10–20 MB).
-  At ~10 MB per issue that's roughly 90 issues. When you get close, move older PDFs to other
-  storage (e.g. DigitalOcean Spaces) and paste their links into **Issue PDF (link)**.
-- **Bandwidth.** GitHub Pages has a soft limit of 100 GB of traffic per month, which is
-  thousands of PDF reads. You're very unlikely to hit it.
-- **No selling on Pages.** GitHub Pages isn't for running a store. Reading the magazine
-  free is fine; if you later sell print copies or merch, use a shop service and link to it.
-- **Placeholder content.** The slide captions, mission, staff names and bios are sample text.
-  Replace them through the editor.
+- **Backups:** DigitalOcean's daily backup covers the whole droplet, including PDFs and manuscripts. A copy of the database is also saved each night
+  in `/srv/bladewalker/backups` and kept for 14 days.
+- **Limits:** submissions up to 10 MB, 5 an hour from one connection. PDFs and images up to 50 MB.
+- **Secrets:** they live only in `/etc/bladewalker.env` on the droplet. Never commit them. This repository is public.
+- Open files from strangers with care, as with any email attachment.
